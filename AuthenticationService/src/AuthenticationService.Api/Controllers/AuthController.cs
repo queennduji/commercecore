@@ -1,4 +1,5 @@
 using AuthenticationService.Application.Commands;
+using AuthenticationService.Application.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -27,6 +28,17 @@ public class AuthController : ControllerBase
     {
         var result = await _mediator.Send(command, cancellationToken);
         return result.Succeeded ? Ok(result.Value) : Unauthorized(new { errors = result.Errors });
+    }
+
+    [HttpGet("demo")]
+    public async Task<IActionResult> DemoStatus(CancellationToken cancellationToken) =>
+        Ok(new { enabled = await _mediator.Send(new DemoStatusQuery(), cancellationToken) });
+
+    [HttpPost("demo")]
+    public async Task<IActionResult> DemoLogin(CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new DemoLoginCommand(), cancellationToken);
+        return result.Succeeded ? Ok(result.Value) : NotFound(new { errors = result.Errors });
     }
 
     [HttpPost("refresh")]

@@ -28,6 +28,14 @@ refunds, shipment dispatch). This service is the only place a caller ends up wit
 
 There's no admin-management UI or endpoint – see the root [deploy/README.md](../deploy/README.md#becoming-an-admin) for how to grant it in a real deployment.
 
+## Demo account
+
+`Demo:Email` (empty by default) turns on a public, read-only demo. `DemoUserSeeder` gives that
+already-registered account the `Demo` role at startup, and `POST /api/auth/demo` then signs any
+visitor into it with no password. It never creates the account, and it refuses an `Admin` account.
+Read-only is enforced by [ApiGateway](../ApiGateway/README.md#read-only-demo-tokens), and the setup
+steps are in [deploy/README.md](../deploy/README.md#read-only-demo).
+
 ## Local development
 
 Kafka + Schema Registry are shared platform infra (one broker for all of CommerceCore, not one per service), so they live in the root [commercecore/docker-compose.yml](../docker-compose.yml) and only need to be started once regardless of which service you're working on:
@@ -60,6 +68,8 @@ dotnet test commercecore.slnx
 - `POST /api/auth/login` – authenticate, returns access + refresh tokens
 - `POST /api/auth/refresh` – rotate a refresh token for a new access token
 - `POST /api/auth/revoke` – revoke a refresh token (logout)
+- `GET /api/auth/demo` – `{ "enabled": true }` when the demo account is ready
+- `POST /api/auth/demo` – sign into the demo account (no body); `404` when there is no demo
 
 ### Configuration
 

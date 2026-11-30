@@ -24,6 +24,22 @@ public class GetOrCreateUserCartCommandHandlerTests
         await cartRepository.DidNotReceive().SaveAsync(Arg.Any<Cart>(), Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task Handle_ExistingUserCart_DropsExpiryOnlyWhenAsked(bool keepIndefinitely, int expectedCalls)
+    {
+        var cartRepository = Substitute.For<ICartRepository>();
+        var userId = Guid.NewGuid();
+        var cart = new Cart { Id = userId, UserId = userId, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
+        cartRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(cart);
+
+        var handler = new GetOrCreateUserCartCommandHandler(cartRepository);
+        await handler.Handle(new GetOrCreateUserCartCommand(userId, keepIndefinitely), CancellationToken.None);
+
+        await cartRepository.Received(expectedCalls).KeepIndefinitelyAsync(userId, Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task Handle_NoExistingCart_CreatesOneKeyedByUserId()
     {

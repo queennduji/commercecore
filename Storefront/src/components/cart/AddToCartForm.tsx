@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { DemoNotice } from "@/components/demo/DemoNotice";
 import { useCart } from "@/hooks/useCart";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +18,7 @@ export function AddToCartForm({
   available: number;
 }) {
   const { addItem } = useCart();
+  const { isDemo } = useAuth();
   const [quantity, setQuantity] = useState(1);
   const outOfStock = available <= 0;
 
@@ -30,20 +33,21 @@ export function AddToCartForm({
   }
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       <Input
         type="number"
         min={1}
         max={Math.max(available, 1)}
         value={quantity}
-        disabled={outOfStock}
+        disabled={outOfStock || isDemo}
         onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
         className="w-20"
         aria-label="Quantity"
       />
-      <Button onClick={handleAdd} disabled={outOfStock || addItem.isPending}>
+      <Button onClick={handleAdd} disabled={outOfStock || isDemo || addItem.isPending}>
         {outOfStock ? "Out of stock" : addItem.isPending ? "Adding…" : "Add to cart"}
       </Button>
+      {isDemo && <DemoNotice>Adding to the cart is off in the demo.</DemoNotice>}
     </div>
   );
 }

@@ -30,6 +30,18 @@ export async function register(email: string, password: string, phoneNumber?: st
   return parseSessionOrThrow(response);
 }
 
+export async function isDemoAvailable(): Promise<boolean> {
+  const response = await fetch("/api/auth/demo");
+  if (!response.ok) return false;
+  const body = (await response.json()) as { enabled: boolean };
+  return body.enabled;
+}
+
+export async function demoLogin(): Promise<Session> {
+  const response = await fetch("/api/auth/demo", { method: "POST" });
+  return parseSessionOrThrow(response);
+}
+
 /** Returns null (rather than throwing) on a missing/expired session - this is the "silent" part. */
 export async function refresh(): Promise<Session | null> {
   const response = await fetch("/api/auth/refresh", { method: "POST" });

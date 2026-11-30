@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { useCart } from "@/hooks/useCart";
 import { Button } from "@/components/ui/button";
 import { ProductPrice } from "@/components/product/ProductPrice";
@@ -8,6 +9,7 @@ import { CartItemDto } from "@/types/cart";
 
 export function CartItemRow({ item }: { item: CartItemDto }) {
   const { updateQuantity, removeItem } = useCart();
+  const { isDemo } = useAuth();
 
   async function handleQuantityChange(nextQuantity: number) {
     try {
@@ -25,7 +27,8 @@ export function CartItemRow({ item }: { item: CartItemDto }) {
     }
   }
 
-  const isBusy = updateQuantity.isPending || removeItem.isPending;
+  // The demo banner already says why these are off, so no per-row notice.
+  const isDisabled = isDemo || updateQuantity.isPending || removeItem.isPending;
 
   return (
     // flex-col below sm, not one cramped row at every width - four columns (name/sku/price,
@@ -45,7 +48,7 @@ export function CartItemRow({ item }: { item: CartItemDto }) {
           <Button
             variant="outline"
             size="icon-sm"
-            disabled={isBusy}
+            disabled={isDisabled}
             onClick={() => handleQuantityChange(item.quantity - 1)}
             aria-label="Decrease quantity"
           >
@@ -55,7 +58,7 @@ export function CartItemRow({ item }: { item: CartItemDto }) {
           <Button
             variant="outline"
             size="icon-sm"
-            disabled={isBusy}
+            disabled={isDisabled}
             onClick={() => handleQuantityChange(item.quantity + 1)}
             aria-label="Increase quantity"
           >
@@ -65,7 +68,7 @@ export function CartItemRow({ item }: { item: CartItemDto }) {
 
         <ProductPrice price={item.lineTotal} className="w-16 text-right sm:w-20" />
 
-        <Button variant="ghost" size="sm" disabled={isBusy} onClick={handleRemove}>
+        <Button variant="ghost" size="sm" disabled={isDisabled} onClick={handleRemove}>
           Remove
         </Button>
       </div>

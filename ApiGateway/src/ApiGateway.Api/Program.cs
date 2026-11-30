@@ -1,6 +1,8 @@
 using System.Threading.RateLimiting;
+using ApiGateway.Api.Middleware;
 using ApiGateway.Api.Options;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using OpenTelemetry.Logs;
@@ -54,6 +56,28 @@ builder.Services.AddCors(options =>
         }
     });
 });
+
+// Behind nginx every connection comes from nginx's own address, so without this the "per client IP"
+// limiter below would put every visitor in one shared bucket. Read lazily from IConfiguration for
+// the same test-host-override reason as the JWT options below.
+builder.Services
+    .AddOptions<ForwardedHeadersOptions>()
+    .Configure<IConfiguration>((options, configuration) =>
+    {
+        var networks = configuration.GetSection(TrustedProxyOptions.SectionName).Get<TrustedProxyOptions>()?.Networks ?? [];
+
+        // The built-in defaults trust loopback; start from nothing so config is the whole story.
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+        foreach (var network in networks)
+        {
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+        }
+
+        // Must stay None when no network is configured: with both trust lists empty the
+        // middleware would accept the header from anyone.
+        options.ForwardedHeaders = networks.Length > 0 ? ForwardedHeaders.XForwardedFor : ForwardedHeaders.None;
+    });
 
 // Fixed-window, per-client-IP global limit – applies to every route (including /health and
 // unauthenticated requests to protected routes) since abuse doesn't stop at auth. Read lazily
@@ -128,12 +152,17 @@ builder.Services.AddAuthorization(options =>
 
 var app = builder.Build();
 
+// First, so everything after it (the rate limiter above all) sees the real client address.
+app.UseForwardedHeaders();
+
 // Ahead of auth deliberately – a client hammering a protected route with no/bad tokens should
 // still get rate-limited, not exempted because every request fails auth first.
 app.UseRateLimiter();
 
 app.UseCors(StorefrontCorsPolicy);
 app.UseAuthentication();
+// Needs the authenticated user, so it can't run any earlier than this.
+app.UseMiddleware<DemoReadOnlyMiddleware>();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));

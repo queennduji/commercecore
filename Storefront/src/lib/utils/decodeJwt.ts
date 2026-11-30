@@ -6,6 +6,15 @@ interface AccessTokenClaims {
   [key: string]: unknown;
 }
 
+// The claim name AuthenticationService writes roles under (.NET's ClaimTypes.Role).
+const ROLE_CLAIM = "http://schemas.microsoft.com/ws/2008/06/identity/claims/role";
+
+/** A single role arrives as a string, several as an array. */
+export function isDemoClaims(claims: AccessTokenClaims | null): boolean {
+  const roles = claims?.[ROLE_CLAIM];
+  return Array.isArray(roles) ? roles.includes("Demo") : roles === "Demo";
+}
+
 /**
  * Decodes a JWT's payload client-side WITHOUT verifying the signature - purely for reading
  * `email`/`sub` to display "logged in as ...". Never use this for anything security-sensitive;

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { CardElement, Elements, useElements, useStripe } from "@stripe/react-stripe-js";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { DemoNotice } from "@/components/demo/DemoNotice";
 import { ApiError } from "@/lib/api/client";
 import { cancelOrder, payOrder } from "@/lib/api/orders";
 import { getStripe } from "@/lib/stripe/client";
@@ -43,7 +44,7 @@ function PaymentFormInner({
 }) {
   const stripe = useStripe();
   const elements = useElements();
-  const { accessToken } = useAuth();
+  const { accessToken, isDemo } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [isPaying, setIsPaying] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
@@ -51,7 +52,7 @@ function PaymentFormInner({
   async function handlePay(e: React.FormEvent) {
     e.preventDefault();
     const cardElement = elements?.getElement(CardElement);
-    if (!stripe || !cardElement || !accessToken) return;
+    if (!stripe || !cardElement || !accessToken || isDemo) return;
 
     setError(null);
     setIsPaying(true);
@@ -92,7 +93,7 @@ function PaymentFormInner({
     }
   }
 
-  const isBusy = isPaying || isCancelling;
+  const isDisabled = isDemo || isPaying || isCancelling;
 
   return (
     <form onSubmit={handlePay} className="flex flex-col gap-4 rounded-xl border border-border p-6">
@@ -102,17 +103,18 @@ function PaymentFormInner({
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="flex items-center gap-3">
-        <Button type="submit" disabled={!stripe || isBusy} className="flex-1">
+        <Button type="submit" disabled={!stripe || isDisabled} className="flex-1">
           {isPaying ? "Paying…" : (
             <>
               Pay <ProductPrice price={order.subtotal} className="text-primary-foreground" />
             </>
           )}
         </Button>
-        <Button type="button" variant="outline" disabled={isBusy} onClick={handleCancel}>
+        <Button type="button" variant="outline" disabled={isDisabled} onClick={handleCancel}>
           {isCancelling ? "Cancelling…" : "Cancel order"}
         </Button>
       </div>
+      {isDemo && <DemoNotice>Paying and cancelling are off in the demo.</DemoNotice>}
     </form>
   );
 }

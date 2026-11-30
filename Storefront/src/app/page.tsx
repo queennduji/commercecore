@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getCategories } from "@/lib/api/categories";
 import { getInventory, sumAvailable } from "@/lib/api/inventory";
 import { getProducts } from "@/lib/api/products";
+import { ExploreDemoButton } from "@/components/demo/ExploreDemoButton";
 import { ProductGrid } from "@/components/product/ProductGrid";
 
 const FEATURED_COUNT = 8;
@@ -39,6 +40,7 @@ export default async function HomePage() {
         >
           Shop all products
         </Link>
+        <ExploreDemoButton />
       </section>
 
       {categories.length > 0 && (

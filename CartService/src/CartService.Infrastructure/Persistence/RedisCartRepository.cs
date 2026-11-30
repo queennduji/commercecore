@@ -45,5 +45,11 @@ public class RedisCartRepository : ICartRepository
         await db.KeyDeleteAsync(Key(id));
     }
 
+    public async Task KeepIndefinitelyAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var db = _connectionMultiplexer.GetDatabase();
+        await db.KeyPersistAsync(Key(id));
+    }
+
     private static string Key(Guid id) => $"{KeyPrefix}{id}";
 }

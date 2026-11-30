@@ -22,6 +22,11 @@ public class GetOrCreateUserCartCommandHandler : IRequestHandler<GetOrCreateUser
         var cart = await _cartRepository.GetByIdAsync(request.UserId, cancellationToken);
         if (cart is not null)
         {
+            if (request.KeepIndefinitely)
+            {
+                await _cartRepository.KeepIndefinitelyAsync(cart.Id, cancellationToken);
+            }
+
             return ServiceResult<CartDto>.Success(cart.ToDto());
         }
 

@@ -9,6 +9,10 @@ single Oracle Cloud VM (see [deploy/README.md](deploy/README.md)). NotificationS
 service not deployed there (it needs your own Resend/Twilio credentials and nothing in the
 Storefront calls it directly, so its absence doesn't break anything).
 
+**No sign-up needed:** "Explore the demo" on the home page opens a read-only account with a filled
+cart, orders in every state and shipment tracking
+([how it works](deploy/README.md#read-only-demo)).
+
 ## Architecture
 
 ```mermaid

@@ -12,4 +12,7 @@ public interface ICartRepository
     Task SaveAsync(Cart cart, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes the cart's TTL. A later SaveAsync puts one back.</summary>
+    Task KeepIndefinitelyAsync(Guid id, CancellationToken cancellationToken = default);
 }

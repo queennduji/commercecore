@@ -242,6 +242,8 @@ services:
       # account with write access to the catalog/inventory/refund endpoints. See
       # deploy/README.md's "Becoming an admin" section. Empty by default (no admins) if unset.
       Admin__Emails__0: "${ADMIN_EMAIL}"
+      # The public read-only demo account (deploy/README.md's "Read-only demo"). Empty = no demo.
+      Demo__Email: "${DEMO_EMAIL:-}"
       Otel__TracesEndpoint: "http://jaeger:4317"
       Otel__LogsEndpoint: "http://otel-collector:4317"
     restart: unless-stopped
@@ -386,13 +388,21 @@ services:
     networks:
       - commercecore
     ports:
-      - "8080:8080" # nginx (api.commercecore.app) proxies to this
+      # Loopback only: a host-installed nginx proxies to this, and a dockerized one reaches the
+      # container by name instead. Publishing it to the world would let a caller skip nginx, and
+      # could make them look like a trusted proxy (see TrustedProxies below).
+      - "127.0.0.1:8080:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       Jwt__Key: "${JWT_KEY}"
       Jwt__Issuer: "CommerceCore.AuthenticationService"
       Jwt__Audience: "CommerceCore"
       Cors__AllowedOrigins__0: "https://commercecore.app"
+      # nginx reaches this container over a Docker network, which draws from these private ranges.
+      # Only connections from them have X-Forwarded-For believed, so the rate limiter counts each
+      # visitor separately instead of counting all of them as nginx.
+      TrustedProxies__Networks__0: "172.16.0.0/12"
+      TrustedProxies__Networks__1: "192.168.0.0/16"
       ReverseProxy__Clusters__auth-cluster__Destinations__d1__Address: "http://authentication-service:8080"
       ReverseProxy__Clusters__catalog-cluster__Destinations__d1__Address: "http://catalog-service:8080"
       ReverseProxy__Clusters__inventory-cluster__Destinations__d1__Address: "http://inventory-service:8080"

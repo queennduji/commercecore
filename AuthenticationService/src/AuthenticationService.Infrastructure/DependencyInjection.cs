@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<KafkaOptions>(configuration.GetSection(KafkaOptions.SectionName));
         services.Configure<AdminOptions>(configuration.GetSection(AdminOptions.SectionName));
+        services.Configure<DemoOptions>(configuration.GetSection(DemoOptions.SectionName));
 
         services.AddDbContext<AuthDbContext>(options =>
             options.UseNpgsql(configuration.GetConnectionString("AuthDatabase")));
@@ -42,7 +43,10 @@ public static class DependencyInjection
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<TokenIssuer>();
         services.AddSingleton<IEventPublisher, KafkaEventPublisher>();
+        services.AddScoped<DemoAccountResolver>();
         services.AddHostedService<AdminRoleSeeder>();
+        // After AdminRoleSeeder: its never-an-admin check has to see the roles assigned above.
+        services.AddHostedService<DemoUserSeeder>();
 
         services.AddValidatorsFromAssembly(typeof(Application.Commands.RegisterCommand).Assembly);
 

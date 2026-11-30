@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { DemoNotice } from "@/components/demo/DemoNotice";
 import { checkout } from "@/lib/api/orders";
 import { ApiError } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { OrderDto } from "@/types/order";
 
 export function ShippingAddressForm({ onOrderCreated }: { onOrderCreated: (order: OrderDto) => void }) {
-  const { accessToken } = useAuth();
+  const { accessToken, isDemo } = useAuth();
   const [recipientName, setRecipientName] = useState("");
   const [street, setStreet] = useState("");
   const [city, setCity] = useState("");
@@ -21,7 +22,7 @@ export function ShippingAddressForm({ onOrderCreated }: { onOrderCreated: (order
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!accessToken) return;
+    if (!accessToken || isDemo) return;
 
     setError(null);
     setIsSubmitting(true);
@@ -63,9 +64,10 @@ export function ShippingAddressForm({ onOrderCreated }: { onOrderCreated: (order
         </div>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <Button type="submit" disabled={isSubmitting} className="mt-2">
+      <Button type="submit" disabled={isSubmitting || isDemo} className="mt-2">
         {isSubmitting ? "Placing order…" : "Place order"}
       </Button>
+      {isDemo && <DemoNotice>Placing orders is off in the demo. Your order history shows finished ones.</DemoNotice>}
     </form>
   );
 }

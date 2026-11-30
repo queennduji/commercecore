@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { ExploreDemoButton } from "@/components/demo/ExploreDemoButton";
 
 export const metadata: Metadata = { title: "Log in" };
 
@@ -24,6 +25,7 @@ export default async function LoginPage({
           Create one
         </Link>
       </p>
+      <ExploreDemoButton className="items-center text-center" />
     </div>
   );
 }

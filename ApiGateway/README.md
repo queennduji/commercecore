@@ -53,12 +53,25 @@ Every downstream service **still validates independently** either way – this p
 whether the *gateway* rejects before proxying; it's defense-in-depth, not a replacement for each
 service's own `[Authorize]`/`[AllowAnonymous]` attributes.
 
+## Read-only demo tokens
+
+A token carrying the `Demo` role may only use `GET`, `HEAD` and `OPTIONS`; anything else gets `403`
+before it is proxied. `/api/auth/*` is exempt, because those endpoints act on the credentials in the
+request body, and a demo visitor still has to refresh and sign out. Doing this once at the gateway
+covers new write endpoints automatically. It assumes the gateway is the only way in, which is true
+of the deployed stack but not of local dev, where each service has its own port.
+
 ## Rate limiting
 
 A single global limiter applies to **every** route, including `/health` and unauthenticated
 requests to protected routes – abuse doesn't stop at the auth check, so the limiter runs ahead of
 `UseAuthentication` in the pipeline. Fixed-window, partitioned by client IP
 (`HttpContext.Connection.RemoteIpAddress`): each IP gets its own independent budget.
+
+Behind a reverse proxy every connection comes from the proxy, so list the networks it connects from
+in `TrustedProxies:Networks` (CIDR). For those connections only, the client address is taken from
+the last `X-Forwarded-For` entry, the one the proxy itself appended. Empty by default, which ignores
+the header entirely.
 
 Configured via the `RateLimiting` section (`appsettings.json`):
 

@@ -72,7 +72,9 @@ public class CartsController : ControllerBase
     [Authorize]
     public async Task<IActionResult> GetMyCart(CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new GetOrCreateUserCartCommand(GetUserId()), cancellationToken);
+        // "Demo" is AuthenticationService's DemoOptions.RoleName.
+        var command = new GetOrCreateUserCartCommand(GetUserId(), KeepIndefinitely: User.IsInRole("Demo"));
+        var result = await _mediator.Send(command, cancellationToken);
         return Ok(result.Value);
     }
 

@@ -16,6 +16,13 @@ This built up in stages worth knowing about if you're reading old commits or PRs
 treating as a forward-looking plan: anonymous browsing, then auth/cart, then checkout, then order
 history/tracking - see git history for that story, not this README.
 
+## Read-only demo
+
+When the backend has a demo account configured, the home and login pages offer "Explore the demo".
+A demo session shows a banner and disables every control that would change something. That is a
+courtesy only: the ApiGateway is what actually rejects writes. Setup is in
+[deploy/README.md](../deploy/README.md#read-only-demo).
+
 ## Stack
 
 - Next.js 16 (App Router), TypeScript

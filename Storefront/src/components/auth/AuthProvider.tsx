@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as authApi from "@/lib/api/auth";
 import * as cartApi from "@/lib/api/cart";
 import { clearGuestCartId, getGuestCartId } from "@/lib/cart/guestCartId";
-import { decodeJwtPayload } from "@/lib/utils/decodeJwt";
+import { decodeJwtPayload, isDemoClaims } from "@/lib/utils/decodeJwt";
 import { Session } from "@/types/auth";
 
 interface AuthState {
@@ -13,13 +13,18 @@ interface AuthState {
   /** Also CartService's cart id for this user - its cart id convention is `Id == UserId`. */
   userId: string | null;
   email: string | null;
+  /** Signed into the shared read-only demo account - write controls are disabled. */
+  isDemo: boolean;
 }
+
+const SIGNED_OUT: AuthState = { accessToken: null, userId: null, email: null, isDemo: false };
 
 interface AuthContextValue extends AuthState {
   /** True until the mount-time silent-refresh check resolves - avoids a "logged out" flash. */
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, phoneNumber?: string) => Promise<void>;
+  startDemo: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -32,7 +37,7 @@ const REFRESH_SKEW_MS = 60_000;
 const MIN_REFRESH_DELAY_MS = 5_000;
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<AuthState>({ accessToken: null, userId: null, email: null });
+  const [state, setState] = useState<AuthState>(SIGNED_OUT);
   const [isLoading, setIsLoading] = useState(true);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshInFlightRef = useRef<Promise<Session | null> | null>(null);
@@ -62,7 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   function clearSession() {
-    setState({ accessToken: null, userId: null, email: null });
+    setState(SIGNED_OUT);
     clearRefreshTimer();
   }
 
@@ -72,6 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       accessToken: session.accessToken,
       userId: claims?.sub ?? null,
       email: claims?.email ?? null,
+      isDemo: isDemoClaims(claims),
     });
 
     clearRefreshTimer();
@@ -116,25 +122,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  // Order queries aren't keyed by user, so without this one account could be shown another's
+  // cached orders after switching.
+  function forgetAccountData() {
+    for (const key of ["orders", "order", "shipment"]) {
+      queryClient.removeQueries({ queryKey: [key] });
+    }
+  }
+
   async function login(email: string, password: string) {
     const session = await authApi.login(email, password);
+    forgetAccountData();
     applySession(session);
     await mergeGuestCartIfAny(session.accessToken);
   }
 
   async function register(email: string, password: string, phoneNumber?: string) {
     const session = await authApi.register(email, password, phoneNumber);
+    forgetAccountData();
     applySession(session);
     await mergeGuestCartIfAny(session.accessToken);
+  }
+
+  // No guest-cart merge, unlike login: the demo account is read-only, and the visitor's own guest
+  // cart should still be there when they leave.
+  async function startDemo() {
+    const session = await authApi.demoLogin();
+    forgetAccountData();
+    applySession(session);
   }
 
   async function logout() {
     await authApi.logout();
     clearSession();
+    forgetAccountData();
     await queryClient.invalidateQueries({ queryKey: ["cart"] });
   }
 
-  const value: AuthContextValue = { ...state, isLoading, login, register, logout };
+  const value: AuthContextValue = { ...state, isLoading, login, register, startDemo, logout };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

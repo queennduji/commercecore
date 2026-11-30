@@ -146,6 +146,36 @@ reach them. There's no admin-management UI; the only way to grant it is:
 more than one admin, add `Admin__Emails__1`, `Admin__Emails__2`, etc. as additional `environment:`
 entries on `authentication-service` in `docker-compose.prod.yml`, following the same pattern.
 
+## Read-only demo
+
+Gives recruiters and engineering managers a one-click "Explore the demo" button: no sign-up, a
+filled cart, and one order in each state with shipment tracking. Visitors cannot change anything.
+
+The account has to be filled **before** it becomes read-only, so the order of these steps matters:
+
+1. Redeploy the stack with this code and leave `DEMO_EMAIL` empty.
+2. Seed the account. The script registers it, creates the orders through the public API and fills
+   the cart. It prompts for both passwords; use a long random one for the demo account (nobody
+   needs to type it again):
+   ```bash
+   API_BASE=http://localhost:8080 DEMO_EMAIL=demo@commercecore.app ADMIN_EMAIL=<admin email> \
+     python3 deploy/seed_demo.py
+   ```
+3. Set `DEMO_EMAIL` in `deploy/.env.prod` to the same address, then recreate the service:
+   ```bash
+   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d authentication-service
+   ```
+4. Open the site, click "Explore the demo", and visit the cart once. That first visit removes the
+   cart's 30-day expiry.
+
+**How it is enforced:** the account carries the `Demo` role, and `cc-api-gateway` answers `403` to
+any request with that role that isn't `GET`, `HEAD` or `OPTIONS` (`/api/auth/*` excepted, so
+visitors can refresh and sign out). The gateway is the only backend service with a published port.
+
+**Turning it off:** blank `DEMO_EMAIL` and recreate `authentication-service`. New demo sign-ins stop
+immediately; sessions already open stay read-only. The role stays on the account, so to rebuild the
+demo data, seed a new email address.
+
 ## Notes
 
 - The `commercecore` Docker network here is created **by this compose file** (not `external:
