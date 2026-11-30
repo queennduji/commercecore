@@ -11,14 +11,19 @@ namespace InventoryService.IntegrationTests;
 public class InventoryEndpointsTests
 {
     private readonly HttpClient _client;
-    private readonly HttpClient _authedClient;
+    private readonly HttpClient _adminClient;
+    // Reserve/release/commit are open to any signed-in user, so they're exercised without a role.
+    private readonly HttpClient _shopperClient;
 
     public InventoryEndpointsTests(InventoryApiFixture fixture)
     {
         _client = fixture.Factory.CreateClient();
 
-        _authedClient = fixture.Factory.CreateClient();
-        _authedClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokenFactory.CreateAccessToken());
+        _adminClient = fixture.Factory.CreateClient();
+        _adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokenFactory.CreateAdminAccessToken());
+
+        _shopperClient = fixture.Factory.CreateClient();
+        _shopperClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokenFactory.CreateAccessToken());
     }
 
     [Fact]
@@ -35,7 +40,7 @@ public class InventoryEndpointsTests
         var location = await CreateLocationAsync();
         var productId = Guid.NewGuid();
 
-        var response = await _authedClient.PostAsJsonAsync("/api/inventory/adjust", new AdjustStockCommand(productId, location.Id, 25, "initial stock"));
+        var response = await _adminClient.PostAsJsonAsync("/api/inventory/adjust", new AdjustStockCommand(productId, location.Id, 25, "initial stock"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var item = await response.Content.ReadFromJsonAsync<InventoryItemDto>();
@@ -48,9 +53,9 @@ public class InventoryEndpointsTests
     {
         var location = await CreateLocationAsync();
         var productId = Guid.NewGuid();
-        await _authedClient.PostAsJsonAsync("/api/inventory/adjust", new AdjustStockCommand(productId, location.Id, 5, "seed"));
+        await _adminClient.PostAsJsonAsync("/api/inventory/adjust", new AdjustStockCommand(productId, location.Id, 5, "seed"));
 
-        var response = await _authedClient.PostAsJsonAsync("/api/inventory/adjust", new AdjustStockCommand(productId, location.Id, -10, "over-correction"));
+        var response = await _adminClient.PostAsJsonAsync("/api/inventory/adjust", new AdjustStockCommand(productId, location.Id, -10, "over-correction"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -60,9 +65,9 @@ public class InventoryEndpointsTests
     {
         var location = await CreateLocationAsync();
         var productId = Guid.NewGuid();
-        await _authedClient.PostAsJsonAsync("/api/inventory/adjust", new AdjustStockCommand(productId, location.Id, 20, "seed"));
+        await _adminClient.PostAsJsonAsync("/api/inventory/adjust", new AdjustStockCommand(productId, location.Id, 20, "seed"));
 
-        var reserveResponse = await _authedClient.PostAsJsonAsync(
+        var reserveResponse = await _shopperClient.PostAsJsonAsync(
             "/api/inventory/reservations",
             new ReserveStockCommand(productId, location.Id, 8, "order-1"));
         Assert.Equal(HttpStatusCode.Created, reserveResponse.StatusCode);
@@ -74,7 +79,7 @@ public class InventoryEndpointsTests
         Assert.Equal(8, itemAfterReserve.Reserved);
         Assert.Equal(12, itemAfterReserve.Available);
 
-        var commitResponse = await _authedClient.PostAsync($"/api/inventory/reservations/{reservation!.Id}/commit", null);
+        var commitResponse = await _shopperClient.PostAsync($"/api/inventory/reservations/{reservation!.Id}/commit", null);
         Assert.Equal(HttpStatusCode.OK, commitResponse.StatusCode);
         var committed = await commitResponse.Content.ReadFromJsonAsync<StockReservationDto>();
         Assert.Equal("Committed", committed!.Status);
@@ -90,9 +95,9 @@ public class InventoryEndpointsTests
     {
         var location = await CreateLocationAsync();
         var productId = Guid.NewGuid();
-        await _authedClient.PostAsJsonAsync("/api/inventory/adjust", new AdjustStockCommand(productId, location.Id, 3, "seed"));
+        await _adminClient.PostAsJsonAsync("/api/inventory/adjust", new AdjustStockCommand(productId, location.Id, 3, "seed"));
 
-        var response = await _authedClient.PostAsJsonAsync(
+        var response = await _shopperClient.PostAsJsonAsync(
             "/api/inventory/reservations",
             new ReserveStockCommand(productId, location.Id, 10, "order-2"));
 
@@ -104,14 +109,14 @@ public class InventoryEndpointsTests
     {
         var location = await CreateLocationAsync();
         var productId = Guid.NewGuid();
-        await _authedClient.PostAsJsonAsync("/api/inventory/adjust", new AdjustStockCommand(productId, location.Id, 10, "seed"));
+        await _adminClient.PostAsJsonAsync("/api/inventory/adjust", new AdjustStockCommand(productId, location.Id, 10, "seed"));
 
-        var reserveResponse = await _authedClient.PostAsJsonAsync(
+        var reserveResponse = await _shopperClient.PostAsJsonAsync(
             "/api/inventory/reservations",
             new ReserveStockCommand(productId, location.Id, 4, "order-3"));
         var reservation = await reserveResponse.Content.ReadFromJsonAsync<StockReservationDto>();
 
-        var releaseResponse = await _authedClient.PostAsync($"/api/inventory/reservations/{reservation!.Id}/release", null);
+        var releaseResponse = await _shopperClient.PostAsync($"/api/inventory/reservations/{reservation!.Id}/release", null);
         Assert.Equal(HttpStatusCode.OK, releaseResponse.StatusCode);
 
         var afterRelease = await _client.GetAsync($"/api/inventory/{productId}/{location.Id}");
@@ -123,7 +128,7 @@ public class InventoryEndpointsTests
 
     private async Task<LocationDto> CreateLocationAsync()
     {
-        var response = await _authedClient.PostAsJsonAsync("/api/locations", new CreateLocationCommand($"Location-{Guid.NewGuid():N}", $"WH-{Guid.NewGuid():N}"[..11]));
+        var response = await _adminClient.PostAsJsonAsync("/api/locations", new CreateLocationCommand($"Location-{Guid.NewGuid():N}", $"WH-{Guid.NewGuid():N}"[..11]));
         return (await response.Content.ReadFromJsonAsync<LocationDto>())!;
     }
 }

@@ -18,7 +18,7 @@ public class CategoriesEndpointsTests
         _client = fixture.Factory.CreateClient();
 
         _authedClient = fixture.Factory.CreateClient();
-        _authedClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokenFactory.CreateAccessToken());
+        _authedClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokenFactory.CreateAdminAccessToken());
     }
 
     [Fact]

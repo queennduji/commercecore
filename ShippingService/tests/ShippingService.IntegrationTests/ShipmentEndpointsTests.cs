@@ -30,6 +30,18 @@ public class ShipmentEndpointsTests
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("dispatch")]
+    [InlineData("refresh-tracking")]
+    public async Task OpsEndpoint_WithNonAdminToken_ReturnsForbidden(string action)
+    {
+        var client = AuthedClient(Guid.NewGuid());
+
+        var response = await client.PostAsJsonAsync($"/api/shipments/{Guid.NewGuid()}/{action}", new { carrier = "USPS", trackingCode = "EZ2000000002" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     [Fact]
     public async Task Dispatch_AwaitingFulfillmentShipment_CreatesTrackerAndReturnsDispatched()
     {
@@ -38,7 +50,7 @@ public class ShipmentEndpointsTests
         var client = AuthedClient(userId);
         var shipment = await CreateShipmentViaOrderPaidAsync(orderId, userId, client);
 
-        var response = await client.PostAsJsonAsync($"/api/shipments/{shipment.Id}/dispatch", new { carrier = "USPS", trackingCode = "EZ2000000002" });
+        var response = await AdminClient().PostAsJsonAsync($"/api/shipments/{shipment.Id}/dispatch", new { carrier = "USPS", trackingCode = "EZ2000000002" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var dispatched = await response.Content.ReadFromJsonAsync<ShipmentDto>();
@@ -55,9 +67,10 @@ public class ShipmentEndpointsTests
         var orderId = Guid.NewGuid();
         var client = AuthedClient(userId);
         var shipment = await CreateShipmentViaOrderPaidAsync(orderId, userId, client);
-        await client.PostAsJsonAsync($"/api/shipments/{shipment.Id}/dispatch", new { carrier = "USPS", trackingCode = "EZ2000000002" });
+        var adminClient = AdminClient();
+        await adminClient.PostAsJsonAsync($"/api/shipments/{shipment.Id}/dispatch", new { carrier = "USPS", trackingCode = "EZ2000000002" });
 
-        var response = await client.PostAsJsonAsync($"/api/shipments/{shipment.Id}/dispatch", new { carrier = "USPS", trackingCode = "EZ2000000002" });
+        var response = await adminClient.PostAsJsonAsync($"/api/shipments/{shipment.Id}/dispatch", new { carrier = "USPS", trackingCode = "EZ2000000002" });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -69,7 +82,8 @@ public class ShipmentEndpointsTests
         var orderId = Guid.NewGuid();
         var client = AuthedClient(userId);
         var shipment = await CreateShipmentViaOrderPaidAsync(orderId, userId, client);
-        var dispatchResponse = await client.PostAsJsonAsync($"/api/shipments/{shipment.Id}/dispatch", new { carrier = "USPS", trackingCode = "EZ2000000002" });
+        var adminClient = AdminClient();
+        var dispatchResponse = await adminClient.PostAsJsonAsync($"/api/shipments/{shipment.Id}/dispatch", new { carrier = "USPS", trackingCode = "EZ2000000002" });
         var dispatched = await dispatchResponse.Content.ReadFromJsonAsync<ShipmentDto>();
 
         // The fake gateway records whatever status was set at tracker-creation time; simulate the
@@ -77,7 +91,7 @@ public class ShipmentEndpointsTests
         var providerTrackerId = _fixture.CarrierGateway.StatusByProviderTrackerId.Keys.Last();
         _fixture.CarrierGateway.StatusByProviderTrackerId[providerTrackerId] = "delivered";
 
-        var response = await client.PostAsync($"/api/shipments/{shipment.Id}/refresh-tracking", null);
+        var response = await adminClient.PostAsync($"/api/shipments/{shipment.Id}/refresh-tracking", null);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var refreshed = await response.Content.ReadFromJsonAsync<ShipmentDto>();
@@ -140,6 +154,13 @@ public class ShipmentEndpointsTests
     {
         var client = _fixture.Factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokenFactory.CreateAccessToken(userId));
+        return client;
+    }
+
+    private HttpClient AdminClient()
+    {
+        var client = _fixture.Factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokenFactory.CreateAdminAccessToken());
         return client;
     }
 }

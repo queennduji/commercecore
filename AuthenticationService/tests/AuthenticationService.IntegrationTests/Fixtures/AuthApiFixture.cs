@@ -4,7 +4,6 @@ using DotNet.Testcontainers.Networks;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.Kafka;
 using Testcontainers.PostgreSql;
 using IContainer = DotNet.Testcontainers.Containers.IContainer;
@@ -56,6 +55,7 @@ public class AuthApiFixture : IAsyncLifetime
 
         await _schemaRegistry.StartAsync();
         await WaitForSchemaRegistryAsync();
+        await MigrateDatabaseAsync();
 
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -78,9 +78,18 @@ public class AuthApiFixture : IAsyncLifetime
                 });
             });
         });
+    }
 
-        using var scope = Factory.Services.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+    // Uses a standalone DbContext rather than one resolved from Factory.Services: touching
+    // Factory.Services starts the host, and AdminRoleSeeder queries AspNetRoles during startup,
+    // so the schema has to exist before then.
+    private async Task MigrateDatabaseAsync()
+    {
+        var options = new DbContextOptionsBuilder<AuthDbContext>()
+            .UseNpgsql(_postgres.GetConnectionString())
+            .Options;
+
+        await using var dbContext = new AuthDbContext(options);
         await dbContext.Database.MigrateAsync();
     }
 

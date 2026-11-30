@@ -22,7 +22,7 @@ public class ProductCachingTests
         _client = fixture.Factory.CreateClient();
 
         _authedClient = fixture.Factory.CreateClient();
-        _authedClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokenFactory.CreateAccessToken());
+        _authedClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokenFactory.CreateAdminAccessToken());
 
         var connectionMultiplexer = fixture.Factory.Services.GetRequiredService<IConnectionMultiplexer>();
         _redisDb = connectionMultiplexer.GetDatabase();

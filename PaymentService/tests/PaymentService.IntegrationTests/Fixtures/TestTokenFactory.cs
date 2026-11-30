@@ -6,16 +6,24 @@ namespace PaymentService.IntegrationTests.Fixtures;
 
 public static class TestTokenFactory
 {
-    public static string CreateAccessToken(Guid? userId = null)
+    public static string CreateAdminAccessToken() => CreateAccessToken(role: "Admin");
+
+    public static string CreateAccessToken(Guid? userId = null, string? role = null)
     {
         var key = new SymmetricSecurityKey(Convert.FromBase64String(PaymentApiFixture.JwtKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
-            new Claim(JwtRegisteredClaimNames.Sub, (userId ?? Guid.NewGuid()).ToString()),
-            new Claim(JwtRegisteredClaimNames.Email, "test-shopper@example.com")
+            new(JwtRegisteredClaimNames.Sub, (userId ?? Guid.NewGuid()).ToString()),
+            new(JwtRegisteredClaimNames.Email, "test-shopper@example.com")
         };
+
+        // ClaimTypes.Role matches what AuthenticationService's TokenService issues.
+        if (role is not null)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, role));
+        }
 
         var token = new JwtSecurityToken(
             issuer: PaymentApiFixture.JwtIssuer,

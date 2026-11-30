@@ -73,7 +73,7 @@ public class PaymentEndpointsTests
         var chargeResponse = await client.PostAsJsonAsync("/api/payments/charge", new { orderId, amount = 30m, currency = "usd", paymentMethodId = "pm_card_visa" });
         var charged = await chargeResponse.Content.ReadFromJsonAsync<PaymentDto>();
 
-        var refundResponse = await client.PostAsJsonAsync("/api/payments/refund", new { orderId });
+        var refundResponse = await AdminClient().PostAsJsonAsync("/api/payments/refund", new { orderId });
 
         Assert.Equal(HttpStatusCode.OK, refundResponse.StatusCode);
         var refunded = await refundResponse.Content.ReadFromJsonAsync<PaymentDto>();
@@ -83,9 +83,23 @@ public class PaymentEndpointsTests
     }
 
     [Fact]
-    public async Task Refund_NoSuccessfulPaymentForOrder_ReturnsBadRequest()
+    public async Task Refund_WithNonAdminToken_ReturnsForbiddenEvenForOwnPayment()
     {
         var client = AuthedClient(Guid.NewGuid());
+        var orderId = Guid.NewGuid();
+        var chargeResponse = await client.PostAsJsonAsync("/api/payments/charge", new { orderId, amount = 12m, currency = "usd", paymentMethodId = "pm_card_visa" });
+        var charged = await chargeResponse.Content.ReadFromJsonAsync<PaymentDto>();
+
+        var response = await client.PostAsJsonAsync("/api/payments/refund", new { orderId });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.DoesNotContain(charged!.ProviderReference, _fixture.PaymentGateway.Refunds);
+    }
+
+    [Fact]
+    public async Task Refund_NoSuccessfulPaymentForOrder_ReturnsBadRequest()
+    {
+        var client = AdminClient();
 
         var response = await client.PostAsJsonAsync("/api/payments/refund", new { orderId = Guid.NewGuid() });
 
@@ -126,6 +140,13 @@ public class PaymentEndpointsTests
     {
         var client = _fixture.Factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokenFactory.CreateAccessToken(userId));
+        return client;
+    }
+
+    private HttpClient AdminClient()
+    {
+        var client = _fixture.Factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokenFactory.CreateAdminAccessToken());
         return client;
     }
 }

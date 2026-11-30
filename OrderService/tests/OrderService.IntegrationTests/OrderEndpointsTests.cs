@@ -104,7 +104,7 @@ public class OrderEndpointsTests
         var delivered = await PollUntilStatusAsync(client, order.Id, "Delivered", TimeSpan.FromSeconds(30));
         Assert.Equal("Delivered", delivered.Status);
 
-        var refundResponse = await client.PostAsync($"/api/orders/{order.Id}/refund", null);
+        var refundResponse = await AdminClient().PostAsync($"/api/orders/{order.Id}/refund", null);
         Assert.Equal(HttpStatusCode.OK, refundResponse.StatusCode);
         var refunded = await refundResponse.Content.ReadFromJsonAsync<OrderDto>();
         Assert.Equal("Refunded", refunded!.Status);
@@ -248,10 +248,41 @@ public class OrderEndpointsTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Refund_WithNonAdminToken_ReturnsForbiddenEvenForOwnOrder()
+    {
+        var userId = Guid.NewGuid();
+        var client = AuthedClient(userId);
+        var productId = Guid.NewGuid();
+        var locationId = Guid.NewGuid();
+
+        _fixture.CartServiceClient.Carts[userId] = new CartSnapshot(userId,
+            [new CartLineSnapshot(productId, "SKU-6", "Gizmo", 18m, 1)]);
+        _fixture.InventoryServiceClient.StockByProduct[productId] = [new LocationStockSnapshot(locationId, 5)];
+
+        var checkoutResponse = await client.PostAsJsonAsync("/api/orders/checkout", new { shippingAddress = "1 Main St" });
+        var order = await checkoutResponse.Content.ReadFromJsonAsync<OrderDto>();
+        // Paid first, so the order is genuinely refundable and only the missing role stands in the way.
+        var payResponse = await client.PostAsJsonAsync($"/api/orders/{order!.Id}/pay", new { paymentMethodId = "pm_card_visa" });
+        Assert.Equal(HttpStatusCode.OK, payResponse.StatusCode);
+
+        var response = await client.PostAsync($"/api/orders/{order.Id}/refund", null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.DoesNotContain(order.Id, _fixture.PaymentServiceClient.RefundedOrderIds);
+    }
+
     private HttpClient AuthedClient(Guid userId)
     {
         var client = _fixture.Factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokenFactory.CreateAccessToken(userId));
+        return client;
+    }
+
+    private HttpClient AdminClient()
+    {
+        var client = _fixture.Factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokenFactory.CreateAdminAccessToken());
         return client;
     }
 }
