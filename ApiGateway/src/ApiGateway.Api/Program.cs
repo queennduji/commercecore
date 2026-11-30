@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using ApiGateway.Api.Middleware;
 using ApiGateway.Api.Options;
+using ApiGateway.Api.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
@@ -98,11 +99,16 @@ builder.Services.AddRateLimiter(options =>
         var rateLimitingOptions = httpContext.RequestServices.GetRequiredService<IConfiguration>()
             .GetSection(RateLimitingOptions.SectionName).Get<RateLimitingOptions>() ?? new RateLimitingOptions();
 
-        var partitionKey = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var client = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        // Two independent budgets per client - see CatalogReads for why browsing has its own.
+        var isCatalogRead = CatalogReads.Matches(httpContext.Request);
+        var partitionKey = isCatalogRead ? $"catalog:{client}" : client;
+        var permitLimit = isCatalogRead ? rateLimitingOptions.CatalogReadPermitLimit : rateLimitingOptions.PermitLimit;
 
         return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = rateLimitingOptions.PermitLimit,
+            PermitLimit = permitLimit,
             Window = TimeSpan.FromSeconds(rateLimitingOptions.WindowSeconds),
             QueueLimit = 0,
             AutoReplenishment = true

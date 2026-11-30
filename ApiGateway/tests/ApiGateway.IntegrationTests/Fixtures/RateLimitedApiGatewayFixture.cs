@@ -11,6 +11,7 @@ namespace ApiGateway.IntegrationTests.Fixtures;
 public class RateLimitedApiGatewayFixture : IAsyncLifetime
 {
     public const int PermitLimit = 2;
+    public const int CatalogReadPermitLimit = 4;
 
     public FakeBackendServer Backend { get; } = new();
     public WebApplicationFactory<Program> Factory { get; private set; } = null!;
@@ -32,8 +33,11 @@ public class RateLimitedApiGatewayFixture : IAsyncLifetime
                     ["Otel:TracesEndpoint"] = "http://127.0.0.1:1",
                     ["Otel:LogsEndpoint"] = "http://127.0.0.1:1",
                     ["RateLimiting:PermitLimit"] = PermitLimit.ToString(),
+                    ["RateLimiting:CatalogReadPermitLimit"] = CatalogReadPermitLimit.ToString(),
                     ["RateLimiting:WindowSeconds"] = "60",
-                    ["ReverseProxy:Clusters:catalog-cluster:Destinations:d1:Address"] = Backend.BaseUrl
+                    ["ReverseProxy:Clusters:catalog-cluster:Destinations:d1:Address"] = Backend.BaseUrl,
+                    ["ReverseProxy:Clusters:inventory-cluster:Destinations:d1:Address"] = Backend.BaseUrl,
+                    ["ReverseProxy:Clusters:cart-cluster:Destinations:d1:Address"] = Backend.BaseUrl
                 });
             });
         });

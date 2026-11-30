@@ -51,7 +51,7 @@ public class ForwardedClientAddressTests : IAsyncLifetime
 
     private static async Task<HttpStatusCode> GetAsync(HttpClient client, string peer, string forwardedFor)
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, "/api/products");
+        var request = new HttpRequestMessage(HttpMethod.Get, "/health");
         request.Headers.Add(PeerHeader, peer);
         request.Headers.Add("X-Forwarded-For", forwardedFor);
         return (await client.SendAsync(request)).StatusCode;

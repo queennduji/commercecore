@@ -78,11 +78,18 @@ Configured via the `RateLimiting` section (`appsettings.json`):
 ```json
 "RateLimiting": {
   "PermitLimit": 100,
+  "CatalogReadPermitLimit": 1200,
   "WindowSeconds": 60
 }
 ```
 
-100 requests per 60-second window per IP by default. Exceeding it returns `429 Too Many Requests`
+100 requests per 60-second window per IP by default, with one exception. Public catalog reads
+(`GET`/`HEAD` on `/api/products`, `/api/categories` and `/api/inventory`, but not reservations)
+draw on a second budget of their own, `CatalogReadPermitLimit`, 1200 by default. Storefront renders
+those pages server-side, so many visitors share one address there, and each page asks for stock once
+per product. Sign-in, carts, orders and all writes stay on the general limit.
+
+Exceeding either budget returns `429 Too Many Requests`
 with a `Retry-After` header (seconds until the window's next replenishment); `QueueLimit` is `0`
 – rejected requests fail immediately rather than queueing, so a client never sits waiting on a
 gateway that's about to say no anyway.
