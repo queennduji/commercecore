@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.Configure<CartServiceOptions>(configuration.GetSection(CartServiceOptions.SectionName));
         services.Configure<InventoryServiceOptions>(configuration.GetSection(InventoryServiceOptions.SectionName));
         services.Configure<PaymentServiceOptions>(configuration.GetSection(PaymentServiceOptions.SectionName));
+        services.Configure<ServiceTokenOptions>(configuration.GetSection(ServiceTokenOptions.SectionName));
 
         services.AddDbContext<OrderDbContext>(options =>
             options.UseNpgsql(configuration.GetConnectionString("OrderDatabase")));
@@ -39,6 +40,7 @@ public static class DependencyInjection
 
         services.AddHttpContextAccessor();
         services.AddTransient<ForwardAuthorizationHandler>();
+        services.AddTransient<ServiceAuthorizationHandler>();
 
         // The configureClient delegate on this overload already runs lazily per HttpClient
         // creation (via IHttpClientFactory), resolving IOptions<T> at that point – same
@@ -62,6 +64,9 @@ public static class DependencyInjection
             var inventoryOptions = sp.GetRequiredService<IOptions<InventoryServiceOptions>>().Value;
             client.BaseAddress = new Uri(inventoryOptions.BaseUrl);
         }).AddHttpMessageHandler<ForwardAuthorizationHandler>()
+          // Inventory is the one service also called from a Kafka consumer (commit on shipment),
+          // where there is no caller token to forward.
+          .AddHttpMessageHandler<ServiceAuthorizationHandler>()
           .AddStandardResilienceHandler();
 
         // Retrying this one specifically is why PaymentService's IPaymentGateway.ChargeAsync
