@@ -45,8 +45,8 @@ public static class DependencyInjection
         // The configureClient delegate on this overload already runs lazily per HttpClient
         // creation (via IHttpClientFactory), resolving IOptions<T> at that point – same
         // lazy-binding reasoning as every other config-dependent client in this project.
-        // ForwardAuthorizationHandler copies the caller's own JWT onto these outgoing calls –
-        // InventoryService's reserve/release/commit endpoints require [Authorize].
+        // ForwardAuthorizationHandler copies the caller's own JWT onto the outgoing calls of the
+        // clients below, except InventoryService's, which gets its own service token instead.
         // AddStandardResilienceHandler wraps every call below in Polly's standard pipeline: retry
         // (with jittered exponential backoff), a circuit breaker, and both per-attempt and
         // total-request timeouts - triggered on 5xx/408/network errors/timeouts, matching what
@@ -63,10 +63,10 @@ public static class DependencyInjection
         {
             var inventoryOptions = sp.GetRequiredService<IOptions<InventoryServiceOptions>>().Value;
             client.BaseAddress = new Uri(inventoryOptions.BaseUrl);
-        }).AddHttpMessageHandler<ForwardAuthorizationHandler>()
-          // Inventory is the one service also called from a Kafka consumer (commit on shipment),
-          // where there is no caller token to forward.
-          .AddHttpMessageHandler<ServiceAuthorizationHandler>()
+        }).AddHttpMessageHandler<ServiceAuthorizationHandler>()
+          // Reserve/release/commit are trusted-caller-only on InventoryService's side, so this
+          // client authenticates as OrderService itself whether or not a shopper's request is in
+          // flight (the commit on shipment comes from a Kafka consumer, which has none).
           .AddStandardResilienceHandler();
 
         // Retrying this one specifically is why PaymentService's IPaymentGateway.ChargeAsync

@@ -121,9 +121,11 @@ sharing used by every other service. `CartService:BaseUrl`/`InventoryService:Bas
 etc internal Docker aliases vs `http://localhost:8087` etc local dev). ShippingService isn't called
 synchronously at all – it only shows up via the shared Kafka broker/schema registry config.
 
-Calls made while handling a request forward the caller's own token. The one call made outside a
-request, committing stock when `shipment.dispatched.v1` arrives, has no caller, so
-`ServiceAuthorizationHandler` signs a two-minute, role-less token with the shared `Jwt:Key`.
+Cart and payment calls made while handling a request forward the caller's own token. Calls to
+InventoryService never do: reserving, releasing and committing stock are refused to ordinary
+shoppers, so `ServiceAuthorizationHandler` signs a two-minute token carrying the `Service` role with
+the shared `Jwt:Key` and sends that instead, in or out of a request. (Committing stock when
+`shipment.dispatched.v1` arrives has no caller at all, which is how this started.)
 
 ## Running everything in Docker
 

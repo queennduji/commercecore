@@ -2,43 +2,40 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using OrderService.Infrastructure.Options;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 namespace OrderService.Infrastructure.Clients;
 
 /// <summary>
-/// Authenticates calls this service makes on its own behalf. A Kafka consumer has no inbound
-/// request, so ForwardAuthorizationHandler has no caller token to copy: committing stock after
-/// shipment.dispatched.v1 went out with no Authorization header, InventoryService answered 401,
-/// and orders never left Paid.
+/// Authenticates this service's calls to InventoryService as itself, not as whichever shopper
+/// happens to be checking out. Reserving, releasing and committing stock are steps of an order's
+/// lifecycle that OrderService drives, so InventoryService only accepts them from a caller holding
+/// the Service role (or an admin) - a shopper's own token no longer works there.
 ///
-/// Only acts when there is no HTTP request at all. During a request the caller's own token (or its
-/// absence) is left exactly as it is, so this can never raise what a shopper is allowed to do.
-/// The token carries no role and lives for a couple of minutes.
+/// Used for every call, in or out of a request. A Kafka consumer has no inbound request to copy a
+/// token from (committing stock after shipment.dispatched.v1 once went out with no Authorization
+/// header, InventoryService answered 401, and orders never left Paid), and a request that does have
+/// one must not pass it on, since that is exactly the token that must not be enough.
+/// The token lives for a couple of minutes.
 /// </summary>
 public class ServiceAuthorizationHandler : DelegatingHandler
 {
     public const string Subject = "order-service";
+    public const string Role = "Service";
 
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(2);
 
-    private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ServiceTokenOptions _options;
 
-    public ServiceAuthorizationHandler(IHttpContextAccessor httpContextAccessor, IOptions<ServiceTokenOptions> options)
+    public ServiceAuthorizationHandler(IOptions<ServiceTokenOptions> options)
     {
-        _httpContextAccessor = httpContextAccessor;
         _options = options.Value;
     }
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        if (_httpContextAccessor.HttpContext is null)
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", CreateToken());
-        }
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", CreateToken());
 
         return base.SendAsync(request, cancellationToken);
     }
@@ -49,7 +46,12 @@ public class ServiceAuthorizationHandler : DelegatingHandler
         var token = new JwtSecurityToken(
             issuer: _options.Issuer,
             audience: _options.Audience,
-            claims: [new Claim(JwtRegisteredClaimNames.Sub, Subject)],
+            claims:
+            [
+                new Claim(JwtRegisteredClaimNames.Sub, Subject),
+                // ClaimTypes.Role matches what AuthenticationService's TokenService issues.
+                new Claim(ClaimTypes.Role, Role)
+            ],
             expires: DateTime.UtcNow.Add(Lifetime),
             signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
 

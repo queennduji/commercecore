@@ -8,6 +8,9 @@ public static class TestTokenFactory
 {
     public static string CreateAdminAccessToken() => CreateAccessToken(role: "Admin");
 
+    // What OrderService sends: its ServiceAuthorizationHandler signs a token with this role.
+    public static string CreateServiceAccessToken() => CreateAccessToken(role: "Service");
+
     public static string CreateAccessToken(string? role = null)
     {
         var key = new SymmetricSecurityKey(Convert.FromBase64String(InventoryApiFixture.JwtKey));

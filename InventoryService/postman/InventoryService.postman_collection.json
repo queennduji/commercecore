@@ -295,7 +295,7 @@
               "mode": "raw",
               "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"locationId\": \"{{locationId}}\",\n  \"quantity\": 10,\n  \"referenceId\": \"order-demo-1\"\n}"
             },
-            "description": "Fails with 400 if Available (OnHand - Reserved) is less than the requested quantity."
+            "description": "Needs the Service or Admin role (a plain shopper gets 403), so run this signed in as the admin. Fails with 400 if Available (OnHand - Reserved) is less than the requested quantity."
           },
           "event": [
             {
@@ -313,7 +313,6 @@
         {
           "name": "Get reservation",
           "request": {
-            "auth": { "type": "noauth" },
             "method": "GET",
             "url": { "raw": "{{baseUrl}}/api/inventory/reservations/{{reservationId}}", "host": ["{{baseUrl}}"], "path": ["api", "inventory", "reservations", "{{reservationId}}"] }
           },

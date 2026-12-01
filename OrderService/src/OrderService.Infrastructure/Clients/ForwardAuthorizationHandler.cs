@@ -5,10 +5,10 @@ namespace OrderService.Infrastructure.Clients;
 
 /// <summary>
 /// Copies the current inbound request's Authorization header onto every outgoing call made
-/// through this handler. InventoryService's write endpoints (reserve/release/commit) require a
-/// valid JWT, and since the shared symmetric key/issuer/audience is trusted across every service
-/// in this project, forwarding the caller's own token is the natural way for OrderService to act
-/// "on behalf of" the shopper it's checking out – no separate service-account token needed.
+/// through this handler. Since the shared symmetric key/issuer/audience is trusted across every
+/// service in this project, forwarding the caller's own token is the natural way for OrderService
+/// to act "on behalf of" the shopper it's serving (cart and payment calls). InventoryService is
+/// the exception - see ServiceAuthorizationHandler.
 /// </summary>
 public class ForwardAuthorizationHandler : DelegatingHandler
 {

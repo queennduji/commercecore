@@ -10,6 +10,12 @@ namespace InventoryService.Api.Controllers;
 [Route("api/inventory")]
 public class InventoryController : ControllerBase
 {
+    // Reservations are held, released and committed by OrderService as an order moves through its
+    // lifecycle (it authenticates with a token carrying the Service role), never by a shopper
+    // directly. Admin is let in too so staff can clear up a stuck reservation by hand; they can
+    // already change stock freely through /adjust.
+    private const string TrustedCallers = "Service,Admin";
+
     private readonly ISender _mediator;
 
     public InventoryController(ISender mediator)
@@ -46,8 +52,7 @@ public class InventoryController : ControllerBase
         return result.Succeeded ? Ok(result.Value) : NotFound(new { errors = result.Errors });
     }
 
-    // Manual stock correction/restocking - admin-only, unlike Reserve/Release/Commit below (those
-    // are triggered by any customer's own checkout flow via OrderService, not an admin action).
+    // Manual stock correction/restocking - admin-only.
     [HttpPost("adjust")]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Adjust(AdjustStockCommand command, CancellationToken cancellationToken)
@@ -57,7 +62,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("reservations/{id:guid}")]
-    [AllowAnonymous]
+    [Authorize(Roles = TrustedCallers)]
     public async Task<IActionResult> GetReservation(Guid id, CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(new GetReservationQuery(id), cancellationToken);
@@ -65,7 +70,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPost("reservations")]
-    [Authorize]
+    [Authorize(Roles = TrustedCallers)]
     public async Task<IActionResult> Reserve(ReserveStockCommand command, CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(command, cancellationToken);
@@ -75,7 +80,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPost("reservations/{id:guid}/release")]
-    [Authorize]
+    [Authorize(Roles = TrustedCallers)]
     public async Task<IActionResult> Release(Guid id, CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(new ReleaseReservationCommand(id), cancellationToken);
@@ -83,7 +88,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPost("reservations/{id:guid}/commit")]
-    [Authorize]
+    [Authorize(Roles = TrustedCallers)]
     public async Task<IActionResult> Commit(Guid id, CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(new CommitReservationCommand(id), cancellationToken);

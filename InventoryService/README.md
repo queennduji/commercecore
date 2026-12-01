@@ -42,14 +42,16 @@ dotnet test commercecore.slnx
 
 ### Endpoints
 
-All `GET` endpoints are public. Writes split into two tiers, not one:
+Stock levels and locations are public to read. Everything else has two tiers:
 
 - **Location CRUD and `/adjust`** (manual stock correction/restocking) require a JWT carrying the
   **`Admin`** role – see [AuthenticationService/README.md](../AuthenticationService/README.md#roles).
   These are back-office actions.
-- **Reserve/release/commit** only require *any* valid JWT, no `Admin` role – they're called by
-  OrderService as part of the checkout saga on a customer's behalf, not by staff, so gating them to
-  admins would break checkout entirely.
+- **Reservations** (reading one, and reserve/release/commit) require the **`Service`** role, or
+  `Admin`. OrderService drives them as an order moves through its lifecycle, signing its own
+  short-lived token with that role; a shopper's token is refused with `403`, so a customer can't
+  hold stock without ordering it or touch someone else's reservation. Nothing in AuthenticationService
+  hands out the `Service` role – only a service holding the shared `Jwt:Key` can mint it.
 
 - `GET /api/locations` / `GET /api/locations/{id}` – list / get a location
 - `POST /api/locations` – create a location (Admin)
@@ -59,10 +61,10 @@ All `GET` endpoints are public. Writes split into two tiers, not one:
 - `GET /api/inventory/{productId}` – stock for one product across every location
 - `GET /api/inventory/{productId}/{locationId}` – stock for one product at one location
 - `POST /api/inventory/adjust` – adjust on-hand stock (`delta` positive for restock, negative for correction/damage); upserts the inventory record if one doesn't exist yet, fails if the adjustment would go negative (Admin)
-- `POST /api/inventory/reservations` – reserve stock at a location (fails if `Available < quantity`), returns the reservation
-- `GET /api/inventory/reservations/{id}` – get a reservation
-- `POST /api/inventory/reservations/{id}/release` – release an active reservation (stock becomes available again)
-- `POST /api/inventory/reservations/{id}/commit` – commit an active reservation (stock actually leaves – decrements on-hand)
+- `POST /api/inventory/reservations` – reserve stock at a location (fails if `Available < quantity`), returns the reservation (Service/Admin)
+- `GET /api/inventory/reservations/{id}` – get a reservation (Service/Admin)
+- `POST /api/inventory/reservations/{id}/release` – release an active reservation (stock becomes available again) (Service/Admin)
+- `POST /api/inventory/reservations/{id}/commit` – commit an active reservation (stock actually leaves – decrements on-hand) (Service/Admin)
 
 ### Configuration
 

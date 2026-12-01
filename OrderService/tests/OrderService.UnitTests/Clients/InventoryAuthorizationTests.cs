@@ -42,14 +42,11 @@ public class InventoryAuthorizationTests
         return capture.Authorization;
     }
 
-    [Fact]
-    public async Task OutsideARequest_SendsAShortLivedRolelessTokenInventoryAccepts()
+    // The same checks InventoryService's Program.cs applies to inbound tokens.
+    private static ClaimsPrincipal Validate(string? authorization, out SecurityToken token)
     {
-        var authorization = await CommitAndCaptureAuthorizationAsync(httpContext: null);
-
         Assert.StartsWith("Bearer ", authorization);
-        // The same checks InventoryService's Program.cs applies to inbound tokens.
-        var principal = new JwtSecurityTokenHandler().ValidateToken(authorization!["Bearer ".Length..],
+        return new JwtSecurityTokenHandler().ValidateToken(authorization!["Bearer ".Length..],
             new TokenValidationParameters
             {
                 ValidateIssuer = true,
@@ -59,26 +56,39 @@ public class InventoryAuthorizationTests
                 ValidIssuer = Issuer,
                 ValidAudience = Audience,
                 IssuerSigningKey = new SymmetricSecurityKey(Convert.FromBase64String(Key))
-            }, out var token);
+            }, out token);
+    }
 
-        Assert.Empty(principal.FindAll(ClaimTypes.Role));
+    [Fact]
+    public async Task OutsideARequest_SendsAShortLivedServiceTokenInventoryAccepts()
+    {
+        var authorization = await CommitAndCaptureAuthorizationAsync(httpContext: null);
+
+        var principal = Validate(authorization, out var token);
+
+        Assert.Equal([ServiceAuthorizationHandler.Role], principal.FindAll(ClaimTypes.Role).Select(c => c.Value));
         Assert.Equal(ServiceAuthorizationHandler.Subject, ((JwtSecurityToken)token).Subject);
         Assert.True(token.ValidTo <= DateTime.UtcNow.AddMinutes(3));
     }
 
     [Fact]
-    public async Task DuringARequest_ForwardsTheCallersOwnToken()
+    public async Task DuringARequest_NeverForwardsTheCallersToken_SendsTheServiceTokenInstead()
     {
         var context = new DefaultHttpContext();
         context.Request.Headers.Authorization = "Bearer callers-token";
 
-        Assert.Equal("Bearer callers-token", await CommitAndCaptureAuthorizationAsync(context));
+        var authorization = await CommitAndCaptureAuthorizationAsync(context);
+
+        Assert.NotEqual("Bearer callers-token", authorization);
+        Assert.Equal([ServiceAuthorizationHandler.Role], Validate(authorization, out _).FindAll(ClaimTypes.Role).Select(c => c.Value));
     }
 
     [Fact]
-    public async Task DuringAnAnonymousRequest_AddsNoToken()
+    public async Task DuringAnAnonymousRequest_StillSendsTheServiceToken()
     {
-        Assert.Null(await CommitAndCaptureAuthorizationAsync(new DefaultHttpContext()));
+        var authorization = await CommitAndCaptureAuthorizationAsync(new DefaultHttpContext());
+
+        Assert.Equal([ServiceAuthorizationHandler.Role], Validate(authorization, out _).FindAll(ClaimTypes.Role).Select(c => c.Value));
     }
 
     private sealed class CapturingHandler : HttpMessageHandler
